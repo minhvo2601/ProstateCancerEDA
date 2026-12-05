@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_prostate_eda",
+  "source_file": "prostate_project.sas",
+  "source_blob_sha": "ec31cf3b3ec6f3437a7faa9a35dd2a4d0bd34cf0",
+  "source_commit": "3010a989026e11b0b6e89734a645930d99bb734d",
+  "notes": "Full prostate_project.sas EDA script; the PROC IMPORT of a local path is replaced by an inline 40-row sample of prostate.csv, all analysis steps unchanged."
+}

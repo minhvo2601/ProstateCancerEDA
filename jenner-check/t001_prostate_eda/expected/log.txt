@@ -1,0 +1,237 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* sample of prostate.csv (first 40 rows) standing in for the PROC IMPORT of the local path */
+5          data WORK.prostate;
+6          infile datalines dsd truncover;
+7          length patno 8 stage 8 rx $24 dtime 8 status $24 age 8 wt 8 pf $24 hx 8 sbp 8 dbp 8 ekg $32 hg 8 sz 8 sg 8 ap 8 bm 8 sdate 8;
+8          input patno stage rx $ dtime status $ age wt pf $ hx sbp dbp ekg $ hg sz sg ap bm sdate;
+9          datalines;
+50         ;
+51         run;
+NOTE: DATA WORK.PROSTATE
+
+NOTE: Processing inline DATALINES (40 lines)
+
+NOTE: The data set WORK.PROSTATE has 40 observations and 18 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+52         /*View the data*/
+53         proc contents data=WORK.prostate;
+54         run; *Variable attributes;
+NOTE: PROC CONTENTS data=WORK.PROSTATE
+
+55         proc print data=WORK.prostate (obs=25);
+56         run; *Print first 25 rows;
+NOTE: PROC PRINT data=WORK.PROSTATE
+
+
+NOTE: There were 25 observations read from the data set WORK.PROSTATE.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+57         /**Univariate Analysis-Qualitative***/
+58         /*Table ordered as in data for ekg*/
+59         proc sort data= WORK.prostate;
+60         by descending ekg;
+61         run;
+NOTE: PROC SORT data=WORK.PROSTATE
+
+NOTE: There were 40 observations read from the data set WORK.PROSTATE.
+NOTE: The data set WORK.PROSTATE has 40 observations and 18 variables.
+NOTE: PROC SORT statement used.
+62         proc freq data=WORK.prostate order=data; *Table in descending order;
+63         tables ekg;
+64         run;
+NOTE: PROC FREQ
+NOTE: PROC FREQ statement used.
+65         proc sgplot data=WORK.prostate; *Vertical bar chart-relative frequency;
+66         title 'Electrocardiogram Test Results of Each Patient';
+67         vbar ekg/stat=percent;
+68         xaxis label='EKG Results';
+69         yaxis label='Frequencies';
+70         run;
+NOTE: PROC SGPLOT data=WORK.PROSTATE
+
+NOTE: PROC SGPLOT output written to: ./ods_output/sgplot.svg
+71         proc gchart data=WORK.prostate;
+72         pie ekg/type=pct;
+73         legend;
+74         run;
+75         /*Table ordered as in data for status*/
+76         proc sort data=WORK.prostate;
+NOTE: PROC GCHART data=WORK.PROSTATE
+
+NOTE: ODS plot written: ./ods_output/gchart_pie.svg
+77         by descending status;
+78         run;
+NOTE: PROC SORT data=WORK.PROSTATE
+
+NOTE: There were 40 observations read from the data set WORK.PROSTATE.
+NOTE: The data set WORK.PROSTATE has 40 observations and 18 variables.
+NOTE: PROC SORT statement used.
+79         proc freq data=WORK.prostate order=data;
+80         tables status;
+81         run;
+NOTE: PROC FREQ
+NOTE: PROC FREQ statement used.
+82         proc sgplot data=WORK.prostate;
+83         title 'Current Status Recorded of Each Patient';
+84         vbar status/stat=percent;
+85         xaxis label='Current Status';
+86         yaxis label='Frequencies';
+87         run;
+NOTE: PROC SGPLOT data=WORK.PROSTATE
+
+NOTE: PROC SGPLOT output written to: ./ods_output/sgplot1.svg
+88         proc format;
+89         value yn
+90         0='N'
+91         1='Y';
+92         run;
+NOTE: PROC FORMAT library=WORK
+
+NOTE: FORMAT yn defined (2 ranges).
+93         data WORK.prostate;
+94         drop tmp_:;
+95         set WORK.prostate (rename=(hx=tmp_hx));
+96         hx=put(tmp_hx,yn.);
+97         run;
+NOTE: DATA WORK.PROSTATE
+
+
+NOTE: There were 40 observations read from the data set WORK.PROSTATE.
+NOTE: The data set WORK.PROSTATE has 40 observations and 18 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+98         /**Bivariate-Two Categorical Variables**/
+99         *Contigency table of summary statistics;
+100        proc freq data=WORK.prostate nlevels; *Introduce NLEVELS option;
+101        table hx*ekg; *Row by column;
+102        run;
+NOTE: PROC FREQ
+NOTE: PROC FREQ statement used.
+103        *Side by side bar chaty-relative frequency;
+104        proc sgplot data=WORK.prostate;
+105        vbar ekg/group=hx groupdisplay=cluster stat=percent;
+106        title 'Patients History of Cardiovascular Disease by Corresponding Electrocardiogram Results';
+107        run;
+NOTE: PROC SGPLOT data=WORK.PROSTATE
+
+NOTE: PROC SGPLOT output written to: ./ods_output/sgplot2.svg
+108        *Method for 100% stacked bar chart;
+109        *1-Write the frequencies to a new data set;
+110        proc freq data=WORK.prostate;
+111        tables hx*ekg;
+112        ods output crosstabfreqs= WORK.categoricals; *Write output data set of counts;
+113        run;
+NOTE: PROC FREQ
+NOTE: ODS OUTPUT: CROSSTABFREQS -> WORK.CATEGORICALS
+NOTE: PROC FREQ statement used.
+114        *2-Extract the row frequencies into a new data set;
+115        data WORK.categoricals2;
+116        set WORK.categoricals (drop=table);
+117        if not missing (rowpercent);
+118        run;
+NOTE: DATA WORK.CATEGORICALS2
+
+
+NOTE: There were 21 observations read from the data set WORK.CATEGORICALS.
+NOTE: The data set WORK.CATEGORICALS2 has 12 observations and 8 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+119        *3-Generate the plot;
+120        proc sgplot data= WORK.categoricals2;
+121        vbar ekg/group=hx groupdisplay=stack response=rowpercent;
+122        title "Patients History of Cardiovascular Disease by Corresponding Electrocardiogram Results";
+123        run;
+NOTE: PROC SGPLOT data=WORK.CATEGORICALS2
+
+NOTE: PROC SGPLOT output written to: ./ods_output/sgplot3.svg
+124        /**Bivariate-Quantitative by qualitative**/
+125        *Numerical sumaries by group with CI;
+126        data WORK.prostate;
+127        drop tmp_:;
+128        set WORK.prostate (rename=(bm=tmp_bm));
+129        bm=put(tmp_bm,yn.);
+130        run;
+NOTE: DATA WORK.PROSTATE
+
+
+NOTE: There were 40 observations read from the data set WORK.PROSTATE.
+NOTE: The data set WORK.PROSTATE has 40 observations and 18 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+131        proc means data=WORK.prostate n mean std min q1 median q3 max nmiss clm alpha=0.05 maxdec=3;
+132        var hg;
+133        class bm;
+134        run;
+NOTE: PROC MEANS
+NOTE: PROC MEANS statement used.
+135        *Side by side boxplots;
+136        proc sgplot data=WORK.prostate;
+137        vbox hg/category=bm;
+138        title"Serum homoglobin measures of each patient by their corresponding histories of bone metastases";
+139        yaxis label="Serum Hemoglobin Measures (grams/100mL)";
+140        run;
+NOTE: PROC SGPLOT data=WORK.PROSTATE
+
+NOTE: PROC SGPLOT output written to: ./ods_output/sgplot4.svg
+141        *Histograms by group;
+142        proc sort data=WORK.prostate;
+143        by bm;
+144        run;
+NOTE: PROC SORT data=WORK.PROSTATE
+
+NOTE: There were 40 observations read from the data set WORK.PROSTATE.
+NOTE: The data set WORK.PROSTATE has 40 observations and 18 variables.
+NOTE: PROC SORT statement used.
+145        proc sgplot data=WORK.prostate;
+146        histogram hg;
+147        by bm;
+148        xaxis label="Serum Hemoglobin Measures (grams/100mL)";
+149        run;
+NOTE: PROC SGPLOT data=WORK.PROSTATE
+
+NOTE: PROC SGPLOT output written to: ./ods_output/sgplot5.svg
+NOTE: PROC SGPLOT output written to: ./ods_output/sgplot6.svg
+150        /*Two quantitative variables*/
+151        *Correlation;
+152        proc corr data= WORK.prostate nomiss outp=WORK.CorrOutp; *outp=creates a data set of the output;
+153        var sbp wt;
+154        run;
+NOTE: PROC CORR data=WORK.PROSTATE
+
+NOTE: Output dataset written to: WORK.CORROUTP
+155        proc print data=WORK.CorrOutp noobs;
+156        run;
+NOTE: PROC PRINT data=WORK.CORROUTP
+
+
+NOTE: There were 5 observations read from the data set WORK.CORROUTP.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+157        *Scatterplot and regression line coefficients;
+158        proc reg data=WORK.prostate alpha=0.05 plots(only)=(residuals fitplot);
+159        model sbp=wt; *Form y=x;
+160        run;
+161        quit;
+NOTE: PROC REG data=WORK.PROSTATE
+
+NOTE: PROC REG: processed 1 job(s) in batch
+162
+163
+164
+165
+166
+167
+168
+169
+NOTE: ODS plot written: ./ods_output/reg_residuals.svg
+NOTE: ODS plot written: ./ods_output/reg_fitplot.svg
